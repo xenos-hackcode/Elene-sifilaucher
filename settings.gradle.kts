@@ -23,4 +23,5 @@ rootProject.name = "SciFiLauncher"
 include(":app")
 include(":agent")
 include(":controller")
+include(":shop")
  

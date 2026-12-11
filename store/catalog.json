@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "apps": [
+    {
+      "id": "xenos-shop",
+      "name": "Xenos Shop",
+      "packageName": "com.xenos.shop",
+      "category": "Tools",
+      "description": "This shop. Browse, install, update and open your own apps, including every app Elene builds for you.",
+      "versionName": "1.0",
+      "versionCode": 1,
+      "downloadUrl": null,
+      "source": "owner"
+    },
+    {
+      "id": "scifilauncher",
+      "name": "SciFiLauncher",
+      "packageName": "com.example.scifilauncher",
+      "category": "Launcher",
+      "description": "The sci-fi home screen launcher with the Elene assistant built in.",
+      "versionName": "1.0",
+      "versionCode": 1,
+      "downloadUrl": null,
+      "source": "owner"
+    },
+    {
+      "id": "cedal",
+      "name": "Cedal",
+      "packageName": "com.xhacker.cedalmobiledev",
+      "category": "Productivity",
+      "description": "Cedal for Android (current debug build).",
+      "versionName": "1.0",
+      "versionCode": 1,
+      "downloadUrl": null,
+      "source": "owner"
+    },
+    {
+      "id": "cedal-sms-relay",
+      "name": "Cedal SMS Relay",
+      "packageName": "com.xhacker.cedalsmsrelay",
+      "category": "Communication",
+      "description": "SMS relay companion app for Cedal.",
+      "versionName": "1.0",
+      "versionCode": 1,
+      "downloadUrl": null,
+      "source": "owner"
+    },
+    {
+      "id": "pidgin-bridge",
+      "name": "Pidgin Bridge",
+      "packageName": "com.cedal.pidginbridge",
+      "category": "Education",
+      "description": "Pidgin Bridge.",
+      "versionName": "1.0",
+      "versionCode": 1,
+      "downloadUrl": null,
+      "source": "owner"
+    },
+    {
+      "id": "linka",
+      "name": "Linka",
+      "packageName": "xenos.linka",
+      "category": "Communication",
+      "description": "Linka (native Android).",
+      "versionName": "1.0",
+      "versionCode": 1,
+      "downloadUrl": null,
+      "source": "owner"
+    },
+    {
+      "id": "songvault",
+      "name": "SongVault",
+      "packageName": "com.yourname.song_vault",
+      "category": "Music",
+      "description": "Song library app. Note: its package name is still the Android Studio placeholder and should be changed before it is published.",
+      "versionName": "1.0",
+      "versionCode": 1,
+      "downloadUrl": null,
+      "source": "owner"
+    }
+  ]
+}
