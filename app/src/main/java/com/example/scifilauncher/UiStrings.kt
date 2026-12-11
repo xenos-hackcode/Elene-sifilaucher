@@ -587,5 +587,16 @@ private val UI_STRINGS: Map<String, Map<LanguageOption, String>> = mapOf(
         "Si l'effacement complet est activé, juste avant que l'effacement automatique réel d'environ 30 jours ne supprime les données locales de cette application, elle téléverse d'abord uniquement les photos d'intrus et l'historique de localisation (rien d'autre) vers le backend, afin qu'un téléphone effacé/volé ne signifie pas aussi perdre la seule preuve de qui l'a pris. Ce bouton effectue exactement le même téléversement à la demande, maintenant, sans rien effacer - pour que tu puisses confirmer que cela fonctionne vraiment avant d'en avoir besoin pour de vrai.",
         "Si el borrado total está activado, justo antes de que el auto-borrado real de ~30 días elimine los datos locales de esta app, primero sube solo las fotos de intrusos y el historial de ubicación (nada más) al backend, para que un teléfono borrado/robado no signifique también perder la única evidencia de quién lo tomó. Este botón hace exactamente la misma subida bajo demanda, ahora mismo, sin borrar nada - para que puedas confirmar que realmente funciona antes de necesitarlo de verdad.",
         "Wenn das vollständige Löschen aktiviert ist, lädt es kurz bevor das echte ~30-tägige automatische Löschen die lokalen Daten dieser App entfernt, zunächst nur die Eindringlingsfotos und den Standortverlauf (sonst nichts) zum Backend hoch, damit ein gelöschtes/gestohlenes Telefon nicht auch bedeutet, den einzigen Beweis dafür zu verlieren, wer es genommen hat. Diese Schaltfläche führt genau denselben Upload auf Abruf durch, jetzt sofort, ohne irgendetwas zu löschen - damit du bestätigen kannst, dass es wirklich funktioniert, bevor du es jemals wirklich brauchst."
-    )
+    ),
+    // English-only for now; uiString() falls back to English for languages missing here.
+    "row_device_owner" to mapOf(LanguageOption.ENGLISH to "Device owner"),
+    "value_active" to mapOf(LanguageOption.ENGLISH to "ACTIVE"),
+    "value_not_set" to mapOf(LanguageOption.ENGLISH to "NOT SET"),
+    "row_release_device_owner" to mapOf(LanguageOption.ENGLISH to "Release device owner"),
+    "action_release" to mapOf(LanguageOption.ENGLISH to "RELEASE"),
+    "dialog_release_device_owner_body" to mapOf(
+        LanguageOption.ENGLISH to "This permanently removes this launcher's device-owner status. Afterwards it can no longer silently install apps, grant itself permissions, run kiosk mode without prompts, or use OS-level lockdown and full-device wipe until you re-enable them. Kiosk mode will be turned off. Getting device owner back requires removing all accounts and running the adb set-device-owner command again (or a factory reset). You'll be asked for your fingerprint to confirm."
+    ),
+    "toast_device_owner_released" to mapOf(LanguageOption.ENGLISH to "Device owner released"),
+    "toast_device_owner_release_failed" to mapOf(LanguageOption.ENGLISH to "Couldn't release device owner")
 )

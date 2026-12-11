@@ -51,6 +51,31 @@ class SequenceDeviceAdminReceiver : DeviceAdminReceiver() {
             if (!dpm.isDeviceOwnerApp(context.packageName)) return false
             return runCatching { dpm.setKeyguardDisabled(componentName(context), disabled) }.getOrDefault(false)
         }
+
+        fun isDeviceOwner(context: Context): Boolean {
+            val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
+                ?: return false
+            return dpm.isDeviceOwnerApp(context.packageName)
+        }
+
+        /** User-initiated escape hatch: gives up device-owner status entirely. Undoes the
+         * owner-only state this app sets (lock-task allowlist, keyguard) first, because once
+         * ownership is cleared this app can no longer touch those policies to clean them up.
+         * clearDeviceOwnerApp is deprecated since API 26 but remains the only way for an owner
+         * to release itself without a factory reset. Android also removes the active admin as
+         * part of this, so OS-level lockdown has to be re-enabled afterwards if wanted.
+         * Returns true only if the device actually stopped reporting us as owner. */
+        @Suppress("DEPRECATION")
+        fun releaseDeviceOwner(context: Context): Boolean {
+            val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
+                ?: return false
+            if (!dpm.isDeviceOwnerApp(context.packageName)) return false
+            val admin = componentName(context)
+            runCatching { dpm.setKeyguardDisabled(admin, false) }
+            runCatching { dpm.setLockTaskPackages(admin, emptyArray()) }
+            runCatching { dpm.clearDeviceOwnerApp(context.packageName) }
+            return !dpm.isDeviceOwnerApp(context.packageName)
+        }
     }
 
     override fun onEnabled(context: Context, intent: Intent) {

@@ -53,6 +53,8 @@ fun SecurityScreen(
     onOpenFreezer: () -> Unit,
     deviceAdminActive: Boolean,
     onRequestDeviceAdmin: () -> Unit,
+    deviceOwnerActive: Boolean,
+    onReleaseDeviceOwner: () -> Unit,
     fullWipeEnabled: Boolean,
     onToggleFullWipe: (Boolean) -> Unit,
     trackerBlockingActive: Boolean,
@@ -86,6 +88,7 @@ fun SecurityScreen(
     var showEvacuationInfo by remember { mutableStateOf(false) }
     var showCedalSharedSystemInfo by remember { mutableStateOf(false) }
     var showLockdownInfo by remember { mutableStateOf(false) }
+    var showReleaseDeviceOwnerConfirm by remember { mutableStateOf(false) }
     var showLocationHistoryInfo by remember { mutableStateOf(false) }
     var showFullWipeInfo by remember { mutableStateOf(false) }
     var showKioskInfo by remember { mutableStateOf(false) }
@@ -264,6 +267,19 @@ fun SecurityScreen(
                         themeColor = themeColor,
                         onInfoClick = { showLockdownInfo = true },
                         onClick = onRequestDeviceAdmin
+                    )
+                }
+                PanelStaticInfoRow(
+                    label = tr("row_device_owner"),
+                    value = if (deviceOwnerActive) tr("value_active") else tr("value_not_set"),
+                    valueColor = if (deviceOwnerActive) themeColor else Color.Gray,
+                    themeColor = themeColor
+                )
+                if (deviceOwnerActive) {
+                    PanelRow(
+                        label = tr("row_release_device_owner"),
+                        themeColor = themeColor,
+                        onClick = { showReleaseDeviceOwnerConfirm = true }
                     )
                 }
                 PanelToggleRow(
@@ -839,6 +855,41 @@ fun SecurityScreen(
                 confirmButton = {
                     TextButton(onClick = { showLockdownInfo = false }) {
                         Text(tr("action_ok"), color = themeColor, fontFamily = FontFamily.Monospace)
+                    }
+                }
+            )
+        }
+
+        if (showReleaseDeviceOwnerConfirm) {
+            AlertDialog(
+                onDismissRequest = { showReleaseDeviceOwnerConfirm = false },
+                title = {
+                    Text(
+                        text = tr("row_release_device_owner"),
+                        color = themeColor,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 16.sp
+                    )
+                },
+                text = {
+                    Text(
+                        text = tr("dialog_release_device_owner_body"),
+                        color = if (isDark) Color.White else Color.Black,
+                        fontSize = 13.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showReleaseDeviceOwnerConfirm = false
+                        onReleaseDeviceOwner()
+                    }) {
+                        Text(tr("action_release"), color = Color.Red, fontFamily = FontFamily.Monospace)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showReleaseDeviceOwnerConfirm = false }) {
+                        Text(tr("action_cancel"), color = themeColor, fontFamily = FontFamily.Monospace)
                     }
                 }
             )

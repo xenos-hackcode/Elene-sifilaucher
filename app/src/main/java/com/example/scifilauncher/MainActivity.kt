@@ -1121,6 +1121,9 @@ class MainActivity : androidx.activity.ComponentActivity(), TextToSpeech.OnInitL
                 var cedalSharedSystemEnabled by remember {
                     mutableStateOf(CedalSharedSystem.isEnabled(CedalSharedSystem.prefs(this@MainActivity)))
                 }
+                var deviceOwnerActive by remember {
+                    mutableStateOf(SequenceDeviceAdminReceiver.isDeviceOwner(this@MainActivity))
+                }
                 var kioskModeEnabled by rememberSaveable {
                     mutableStateOf(getSharedPreferences("lock_prefs", MODE_PRIVATE).getBoolean("kiosk_mode_enabled", false))
                 }
@@ -2825,6 +2828,36 @@ class MainActivity : androidx.activity.ComponentActivity(), TextToSpeech.OnInitL
                                 },
                                 deviceAdminActive = SequenceDeviceAdminReceiver.isActive(this@MainActivity),
                                 onRequestDeviceAdmin = { requestDeviceAdmin() },
+                                deviceOwnerActive = deviceOwnerActive,
+                                onReleaseDeviceOwner = {
+                                    showBiometricPrompt(
+                                        title = "Release device owner",
+                                        subtitle = "Verify it's really you",
+                                        onSuccess = {
+                                            // Must leave lock task before ownership goes away, or
+                                            // the pin can no longer be lifted without a prompt.
+                                            kioskModeEnabled = false
+                                            lockPrefs.edit().putBoolean("kiosk_mode_enabled", false).apply()
+                                            runCatching { stopLockTask() }
+                                            val released = SequenceDeviceAdminReceiver.releaseDeviceOwner(this@MainActivity)
+                                            deviceOwnerActive = SequenceDeviceAdminReceiver.isDeviceOwner(this@MainActivity)
+                                            SystemEventLog.record(
+                                                this@MainActivity,
+                                                "DeviceOwner",
+                                                if (released) "released by user" else "release failed"
+                                            )
+                                            android.widget.Toast.makeText(
+                                                this@MainActivity,
+                                                uiString(
+                                                    if (released) "toast_device_owner_released" else "toast_device_owner_release_failed",
+                                                    languageOption
+                                                ),
+                                                android.widget.Toast.LENGTH_SHORT
+                                            ).show()
+                                        },
+                                        onFailure = {}
+                                    )
+                                },
                                 fullWipeEnabled = isFullWipeEnabled(lockPrefs),
                                 onToggleFullWipe = { enabled -> setFullWipeEnabled(lockPrefs, enabled) },
                                 trackerBlockingActive = trackerBlockingEnabled,
