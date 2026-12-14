@@ -256,7 +256,7 @@ private fun MyAppRow(entry: UpdateProposalEntry, themeColor: Color, textColor: C
  * see filepaths.xml - originally added for sharing an installed app's own APK) and hands it to
  * Android's normal package installer via ACTION_VIEW, same as opening any other file - this is
  * the one-tap "install unknown app" confirmation the user explicitly chose over a silent install. */
-private suspend fun downloadAndOpenApk(context: android.content.Context, url: String, appTitle: String): Boolean =
+suspend fun downloadAndOpenApk(context: android.content.Context, url: String, appTitle: String): Boolean =
     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         runCatching {
             val client = OkHttpClient.Builder().build()

@@ -31,6 +31,7 @@ fun InstallFlagsScreen(
     themeColor: Color,
     isDark: Boolean,
     entries: List<InstallFlagEntry>,
+    onUninstall: (String) -> Unit,
     onBack: () -> Unit
 ) {
     var filter by remember { mutableStateOf(InstallFilter.ALL) }
@@ -123,6 +124,24 @@ fun InstallFlagsScreen(
                                 color = TerminalStyle.muted,
                                 fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace
+                            )
+                        } else {
+                            // "the system can see virus coming to it and block it" - this is the
+                            // actual block action: Android never lets an app stop another app's
+                            // install before it happens, so the real intervention is a one-tap
+                            // uninstall the moment something flagged is seen, same confirmation
+                            // gate as every other uninstall in this app.
+                            Text(
+                                text = "BLOCK (UNINSTALL)",
+                                color = Color(0xFFFF5555),
+                                fontSize = 12.sp,
+                                fontFamily = FontFamily.Monospace,
+                                modifier = Modifier
+                                    .padding(top = 6.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color(0xFFFF5555).copy(alpha = 0.15f))
+                                    .clickable { onUninstall(entry.packageName) }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
                             )
                         }
                     }

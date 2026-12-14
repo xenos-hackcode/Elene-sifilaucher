@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -280,6 +281,16 @@ fun EyeVisual(modifier: Modifier = Modifier, facePresent: Boolean, gazeOffset: O
         val minDim = minOf(size.width, size.height)
         val medallionRadius = minDim * 0.46f
 
+        // User: "in the welcome screen it need my eyes to open to actual full screen" - the eye
+        // used to stay a fixed-size medallion in the middle even fully open. Now it grows from
+        // its normal size (scale 1 when closed) up to covering the whole display corner-to-corner
+        // (scale big enough that medallionRadius reaches the half-diagonal, plus a small margin)
+        // as eyeOpenness rises, so a fully-open eye is an actual fullscreen takeover, not a dot.
+        val halfDiagonal = kotlin.math.sqrt(cx * cx + cy * cy)
+        val fullOpenScale = (halfDiagonal / medallionRadius) * 1.05f
+        val eyeScale = 1f + (fullOpenScale - 1f) * eyeOpenness
+
+        scale(scale = eyeScale, pivot = Offset(cx, cy)) {
         drawCircle(color = Color(0xFF190505), radius = medallionRadius, center = Offset(cx, cy))
         drawCircle(
             color = Color(0xFFFF3333),
@@ -405,6 +416,7 @@ fun EyeVisual(modifier: Modifier = Modifier, facePresent: Boolean, gazeOffset: O
             alpha = 0.55f,
             style = Stroke(width = minDim * 0.006f)
         )
+        }
     }
 }
 

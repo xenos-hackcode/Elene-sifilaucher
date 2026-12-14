@@ -37,6 +37,9 @@ fun SecurityScreen(
     onOpenRequests: () -> Unit,
     onOpenUpdates: () -> Unit,
     onOpenMyApps: () -> Unit,
+    onOpenShop: () -> Unit,
+    onOpenThreatLog: () -> Unit,
+    onOpenSystemInfo: () -> Unit,
     onOpenAppLog: () -> Unit,
     onOpenCommands: () -> Unit,
     onRequestBiometricForVoiceId: (onSuccess: () -> Unit) -> Unit,
@@ -53,6 +56,9 @@ fun SecurityScreen(
     onOpenFreezer: () -> Unit,
     deviceAdminActive: Boolean,
     onRequestDeviceAdmin: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
+    onOpenOverlaySettings: () -> Unit,
+    onOpenUsageAccessSettings: () -> Unit,
     fullWipeEnabled: Boolean,
     onToggleFullWipe: (Boolean) -> Unit,
     trackerBlockingActive: Boolean,
@@ -175,6 +181,9 @@ fun SecurityScreen(
                 PanelRow(label = tr("row_requests"), themeColor = themeColor, onClick = onOpenRequests)
                 PanelRow(label = tr("row_updates"), themeColor = themeColor, onClick = onOpenUpdates)
                 PanelRow(label = tr("row_my_apps"), themeColor = themeColor, onClick = onOpenMyApps)
+                PanelRow(label = tr("row_shop"), themeColor = themeColor, onClick = onOpenShop)
+                PanelRow(label = "Threat log", themeColor = themeColor, onClick = onOpenThreatLog)
+                PanelRow(label = "System info", themeColor = themeColor, onClick = onOpenSystemInfo)
                 PanelRow(label = tr("row_log"), themeColor = themeColor, onClick = onOpenAppLog)
                 PanelRow(label = tr("row_new_app_installs"), themeColor = themeColor, onClick = onOpenInstallFlags)
                 PanelToggleRow(
@@ -266,6 +275,17 @@ fun SecurityScreen(
                         onClick = onRequestDeviceAdmin
                     )
                 }
+                // User: "make it a system priviledged app, also give it usage acces, display over
+                // all devices, accessibility access, even permission access" - these four are the
+                // special-access permissions Android only grants from its own Settings (never a
+                // runtime popup), surfaced together here so there's one place to go grant them
+                // all. True "privileged system app" status (installed in /system/priv-app, signed
+                // with the platform key) is NOT something any app install can grant itself - it
+                // needs a rooted/OEM-signed device, not a code change; Device Owner above is the
+                // real equivalent this app actually has.
+                PanelRow(label = "Accessibility access", themeColor = themeColor, onClick = onOpenAccessibilitySettings)
+                PanelRow(label = "Display over other apps", themeColor = themeColor, onClick = onOpenOverlaySettings)
+                PanelRow(label = "Usage access", themeColor = themeColor, onClick = onOpenUsageAccessSettings)
                 PanelToggleRow(
                     label = tr("row_full_device_wipe"),
                     themeColor = themeColor,
@@ -350,6 +370,25 @@ fun SecurityScreen(
                         }
                     }
                 )
+                run {
+                    val maliciousScope = rememberCoroutineScope()
+                    var maliciousStatus by remember { mutableStateOf<String?>(null) }
+                    PanelRow(
+                        label = "Update threat list",
+                        themeColor = themeColor,
+                        value = maliciousStatus ?: (MaliciousBlocklistUpdater.currentList(routerContext).size.takeIf { it > 0 }?.let { "$it entries" } ?: updateNowLabel),
+                        onClick = {
+                            maliciousStatus = updatingLabel
+                            maliciousScope.launch {
+                                val result = MaliciousBlocklistUpdater.update(routerContext)
+                                maliciousStatus = result.fold(
+                                    onSuccess = { count: Int -> "$count entries" },
+                                    onFailure = { _: Throwable -> updateFailedLabel }
+                                )
+                            }
+                        }
+                    )
+                }
                 PanelRow(
                     label = tr("row_app_exceptions"),
                     themeColor = themeColor,

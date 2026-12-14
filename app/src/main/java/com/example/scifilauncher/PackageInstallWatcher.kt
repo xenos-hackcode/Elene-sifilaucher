@@ -100,6 +100,10 @@ object PackageInstallWatcher {
         SystemEventLog.record(context, "InstallWatch", "Recorded $pkg (sideloaded=$sideloaded, flagged=${flaggedPerms.size})")
 
         if (entry.isFlagged) {
+            val bits = mutableListOf<String>()
+            if (entry.sideloaded) bits.add("sideloaded")
+            if (entry.flaggedPermissions.isNotEmpty()) bits.add("${entry.flaggedPermissions.size} sensitive permission(s)")
+            ThreatLog.record(context, ThreatType.SUSPICIOUS_APP, "$label ($pkg): ${bits.joinToString(", ")}")
             notifyFlagged(context, entry)
         }
     }

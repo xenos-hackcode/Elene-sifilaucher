@@ -38,6 +38,11 @@ class TrackerBlockVpnService : VpnService() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var session: Session? = null
     private val blockedDomains: Set<String> by lazy { loadBlocklist() }
+    // "blocking dangeroius network from coming in" - a separate, more severe list from the
+    // tracker/ad list above, sourced only from a real threat-intel feed (URLhaus, see
+    // MaliciousBlocklistUpdater) - empty until the user has fetched it at least once, never a
+    // hand-written guess at what's malicious.
+    private val maliciousDomains: Set<String> by lazy { MaliciousBlocklistUpdater.currentList(this) }
 
     companion object {
         const val ACTION_STOP = "com.example.scifilauncher.STOP_DNS_FILTER"
@@ -123,15 +128,18 @@ class TrackerBlockVpnService : VpnService() {
             lines.map { it.trim().lowercase() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet()
         }
 
-    private fun isBlocked(domain: String): Boolean {
+    private fun matchesSuffix(domain: String, set: Set<String>): Boolean {
         var suffix = domain.lowercase().trimEnd('.')
         while (true) {
-            if (blockedDomains.contains(suffix)) return true
+            if (set.contains(suffix)) return true
             val dot = suffix.indexOf('.')
             if (dot < 0) return false
             suffix = suffix.substring(dot + 1)
         }
     }
+
+    private fun isMalicious(domain: String): Boolean = matchesSuffix(domain, maliciousDomains)
+    private fun isBlocked(domain: String): Boolean = matchesSuffix(domain, blockedDomains)
 
     private fun startVpn() {
         check(blockedDomains.isNotEmpty()) { "Blocklist unavailable" }
@@ -238,7 +246,11 @@ class TrackerBlockVpnService : VpnService() {
 
         val domain = parseDnsQueryName(packet, dnsStart) ?: return
 
-        if (isBlocked(domain)) {
+        if (isMalicious(domain)) {
+            Log.w(TAG, "Blocked malicious domain: $domain")
+            ThreatLog.record(this, ThreatType.MALICIOUS_NETWORK, "Blocked connection to $domain")
+            buildBlockedResponse(packet, ihl, dnsStart)?.let { writeReply(session, it) }
+        } else if (isBlocked(domain)) {
             Log.d(TAG, "Blocked: $domain")
             TrackerBlockStats.recordBlock(this)
             buildBlockedResponse(packet, ihl, dnsStart)?.let { writeReply(session, it) }

@@ -63,7 +63,50 @@ fun WallpaperRenderer(id: String, themeColor: Color, isDark: Boolean, batteryMod
         "voice" -> VoiceReactiveBackground(themeColor = themeColor)
         "welcome_eye" -> WelcomeEyeLiveWallpaper(batteryMode = batteryMode)
         "xenos_face" -> XenosFaceLiveWallpaper(batteryMode = batteryMode)
+        "custom" -> CustomMediaBackground()
         else -> MatrixBackground(themeColor = themeColor, isDark = isDark, batteryMode = batteryMode)
+    }
+}
+
+/** The user's own picked picture/video (Settings > Wallpaper > Custom), copied locally by
+ * WallpaperScreen's picker - see WallpaperStore.customMediaFile. Falls back to Matrix if nothing
+ * has actually been picked yet, same "never a blank screen" rule as WallpaperRenderer above. */
+@Composable
+fun CustomMediaBackground() {
+    val context = LocalContext.current
+    val file = remember { WallpaperStore.customMediaFile(context) }
+    if (!file.exists()) {
+        MatrixBackground(themeColor = Color(0xFF33FF66), isDark = true, batteryMode = BatterySaverMode.OFF)
+        return
+    }
+    if (WallpaperStore.isCustomMediaVideo(context)) {
+        androidx.compose.ui.viewinterop.AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                android.widget.VideoView(ctx).apply {
+                    setVideoURI(android.net.Uri.fromFile(file))
+                    setOnPreparedListener { mp ->
+                        mp.isLooping = true
+                        mp.setVolume(0f, 0f)
+                        start()
+                    }
+                }
+            }
+        )
+    } else {
+        val bitmap = remember(file.path) {
+            android.graphics.BitmapFactory.decodeFile(file.path)?.asImageBitmap()
+        }
+        if (bitmap != null) {
+            androidx.compose.foundation.Image(
+                bitmap = bitmap,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop
+            )
+        } else {
+            MatrixBackground(themeColor = Color(0xFF33FF66), isDark = true, batteryMode = BatterySaverMode.OFF)
+        }
     }
 }
 
@@ -105,6 +148,16 @@ fun WallpaperThumbnailRenderer(id: String, themeColor: Color, isDark: Boolean, b
                 drawLine(Color.White.copy(alpha = 0.5f), androidx.compose.ui.geometry.Offset(c.x - r, c.y), androidx.compose.ui.geometry.Offset(c.x + r, c.y), 1f)
                 drawOval(color = Color.White.copy(alpha = 0.5f), topLeft = androidx.compose.ui.geometry.Offset(c.x - r * 0.4f, c.y - r), size = androidx.compose.ui.geometry.Size(r * 0.8f, r * 2f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1f))
             }
+        }
+        // A VideoView per thumbnail row would fight for decoder resources like the camera cases
+        // above - the still picture renders fine as its own thumbnail, but a custom video just
+        // shows a label instead of actually decoding/playing in a list.
+        "custom" -> if (WallpaperStore.isCustomMediaVideo(LocalContext.current)) {
+            Box(Modifier.fillMaxSize().background(Color(0xFF020202)), contentAlignment = Alignment.Center) {
+                Text("VIDEO", color = themeColor, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+            }
+        } else {
+            CustomMediaBackground()
         }
         else -> WallpaperRenderer(id, themeColor, isDark, batteryMode)
     }

@@ -57,6 +57,9 @@ fun AppsScreen(
     onUninstall: (String) -> Unit,
     onAppInfo: (String) -> Unit,
     onShare: (String) -> Unit,
+    onCopyApk: (String) -> Unit,
+    onCopyToShop: (String) -> Unit,
+    onSendToShop: (String) -> Unit,
     onRename: (String, String) -> Unit,
     getLastOpenedText: (String) -> String,
     searchQuery: String = "",
@@ -351,6 +354,81 @@ fun AppsScreen(
                         ) {
                             Text(
                                 text = "SHARE APK",
+                                color = themeColor,
+                                fontSize = 13.sp,
+                                fontFamily = labelFontFamily
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        // "copy apk and not just share apk s i can do copy apk and pate it in
+                        // where i want" - share always hands it to another app's send/chooser UI;
+                        // this instead lets the user pick an exact destination (Downloads, an SD
+                        // card, a specific folder) via the normal Android "Save As" file picker.
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                                .clickable {
+                                    showAppActionsPanel = false
+                                    onCopyApk(app.packageName)
+                                    selectedApp = null
+                                },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "COPY APK TO...",
+                                color = themeColor,
+                                fontSize = 13.sp,
+                                fontFamily = labelFontFamily
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        // "in shop u can download, share or copy apk and add to the apps on the
+                        // phone" + "copy to shop it would take it and put in shop but i still
+                        // have it on phone" - puts a real copy of the app's apk into the Shop's
+                        // own "ON THIS PHONE" section (see LocalShopStore), keeping the app
+                        // installed here too.
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                                .clickable {
+                                    showAppActionsPanel = false
+                                    onCopyToShop(app.packageName)
+                                    selectedApp = null
+                                },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "COPY TO SHOP",
+                                color = themeColor,
+                                fontSize = 13.sp,
+                                fontFamily = labelFontFamily
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        // "send to shop this would lietrally unistall and send to shop" - same
+                        // copy into LocalShopStore, but then uninstalls the app from this phone
+                        // (gated by the normal uninstall confirmation, same as UNINSTALL below).
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                                .clickable {
+                                    showAppActionsPanel = false
+                                    onSendToShop(app.packageName)
+                                    selectedApp = null
+                                },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "SEND TO SHOP (MOVE)",
                                 color = themeColor,
                                 fontSize = 13.sp,
                                 fontFamily = labelFontFamily

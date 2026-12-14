@@ -133,6 +133,30 @@ class ScifiAccessibilityService : AccessibilityService() {
                 .build()
             cm.registerNetworkCallback(request, wifiNetworkCallback)
         }
+        runCatching {
+            val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            cm.registerDefaultNetworkCallback(internetThreatCheckCallback)
+        }
+    }
+
+    // User: "eerytime i am conneceted to the internet it cehcks for new threat to block and
+    // filter off" - any network with real internet (wifi or cellular), not just wifi like the
+    // callback above. Throttled to at most once every 12h (MaliciousBlocklistUpdater.update
+    // is a real network call against a live threat-intel feed, not something to hit on every
+    // brief reconnect/flap) - checked against the updater's own lastUpdatedMillis, so this
+    // reuses the exact same state Security's manual "Update threat list" button does.
+    private val internetThreatCheckCallback = object : android.net.ConnectivityManager.NetworkCallback() {
+        override fun onCapabilitiesChanged(network: android.net.Network, capabilities: android.net.NetworkCapabilities) {
+            if (!capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)) return
+            val twelveHoursMs = 12 * 60 * 60 * 1000L
+            if (System.currentTimeMillis() - MaliciousBlocklistUpdater.lastUpdatedMillis(this@ScifiAccessibilityService) < twelveHoursMs) return
+            bubbleServiceScope.launch {
+                val result = MaliciousBlocklistUpdater.update(this@ScifiAccessibilityService)
+                result.onSuccess { count ->
+                    SystemEventLog.record(this@ScifiAccessibilityService, "ThreatCheck", "Refreshed malicious-domain list on reconnect: $count entries")
+                }
+            }
+        }
     }
 
     // Feeds the Globe's NETWORK picker (NetworkHistory.kt, GlobeActivity.kt) - one entry per
@@ -176,6 +200,9 @@ class ScifiAccessibilityService : AccessibilityService() {
         runCatching { unregisterReceiver(perceptionReceiver) }
         runCatching {
             (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).unregisterNetworkCallback(wifiNetworkCallback)
+        }
+        runCatching {
+            (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).unregisterNetworkCallback(internetThreatCheckCallback)
         }
         bubbleHandler.removeCallbacks(wakeWordCheckRunnable)
         if (gameLoopActive) runCatching {
@@ -2537,6 +2564,32 @@ class GlitchCoverView(context: android.content.Context, private val coverStyle: 
                 canvas.drawText(label, centerX + jitterX, baseline, textPaint)
                 canvas.restore()
                 y += sliceHeight
+            }
+
+            // User: "somone who isnt me try to access my phone it would say you need Xenos
+            // permision to have access to the device" - this is the kiosk lock cover (VEINS),
+            // the real "someone else is trying to use this phone" screen (see showKioskLockCover
+            // above); plain, static, legible text underneath the glitchy title, not glitched
+            // itself, since it needs to actually be read, not just look broken.
+            if (coverStyle.isVeins) {
+                val messagePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.WHITE
+                    textAlign = Paint.Align.CENTER
+                    textSize = width * 0.038f
+                }
+                val lineGap = messagePaint.textSize * 1.3f
+                canvas.drawText(
+                    "You need Xenos permission",
+                    width / 2f,
+                    baseline + fm.descent + lineGap * 1.6f,
+                    messagePaint
+                )
+                canvas.drawText(
+                    "to have access to the device",
+                    width / 2f,
+                    baseline + fm.descent + lineGap * 2.6f,
+                    messagePaint
+                )
             }
         }
     }

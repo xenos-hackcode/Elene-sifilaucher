@@ -279,6 +279,7 @@ private val UI_STRINGS: Map<String, Map<LanguageOption, String>> = mapOf(
     "row_requests" to s("Requests", "Àwọn ìbéèrè", "请求", "요청", "Demandes", "Solicitudes", "Anfragen"),
     "row_updates" to s("Updates", "Àwọn ìmúdójúìwọ̀n", "更新", "업데이트", "Mises à jour", "Actualizaciones", "Updates"),
     "row_my_apps" to s("My apps", "Àwọn app mi", "我的应用", "내 앱", "Mes applis", "Mis apps", "Meine Apps"),
+    "row_shop" to s("Shop", "Ọjà", "商店", "상점", "Boutique", "Tienda", "Shop"),
     "row_log" to s("Log", "Àkọsílẹ̀", "日志", "로그", "Journal", "Registro", "Protokoll"),
     "row_new_app_installs" to s("New app installs", "Àwọn app tuntun tí a fi sí", "新安装的应用", "새 앱 설치", "Nouvelles installations d'applications", "Nuevas instalaciones de apps", "Neue App-Installationen"),
     "row_watch_new_installs" to s("Watch new installs", "Ṣọ́ àwọn tuntun tí a fi sí", "监控新安装", "새 설치 감시", "Surveiller les nouvelles installations", "Vigilar nuevas instalaciones", "Neue Installationen überwachen"),

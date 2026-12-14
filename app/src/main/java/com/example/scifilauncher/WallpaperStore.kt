@@ -1,9 +1,11 @@
 package com.example.scifilauncher
 
 import android.content.Context
+import java.io.File
 
-// Launcher backgrounds: still images, looping video-style animations, and interactive scenes.
-enum class WallpaperCategory { IMAGE, VIDEO, LIVE }
+// Launcher backgrounds: still images, looping video-style animations, interactive scenes, and
+// CUSTOM - a picture or video picked from the user's own gallery (see WallpaperScreen's picker).
+enum class WallpaperCategory { IMAGE, VIDEO, LIVE, CUSTOM }
 
 data class WallpaperOption(
     val id: String,
@@ -46,11 +48,17 @@ val WALLPAPER_CATALOG: List<WallpaperOption> = listOf(
     WallpaperOption(id = "xenos_glitch_touch", label = "Xenos Glitch (touch pulse)", category = WallpaperCategory.LIVE),
     WallpaperOption(id = "globe_live", label = "Globe (drag to rotate, B&W)", category = WallpaperCategory.LIVE),
     WallpaperOption(id = "welcome_eye", label = "Eye", category = WallpaperCategory.LIVE),
-    WallpaperOption(id = "xenos_face", label = "Xenos", category = WallpaperCategory.LIVE)
+    WallpaperOption(id = "xenos_face", label = "Xenos", category = WallpaperCategory.LIVE),
+
+    // CUSTOM - a single slot for whatever picture/video the user last picked from their own
+    // gallery (see WallpaperScreen's "PICK FROM GALLERY" button). Only ever shows up here once
+    // something has actually been picked (see WallpaperStore.hasCustomMedia).
+    WallpaperOption(id = "custom", label = "Your photo/video", category = WallpaperCategory.CUSTOM)
 )
 
 private const val PREFS = "wallpaper_prefs"
 private const val KEY_SELECTED = "selected_wallpaper_id"
+private const val KEY_CUSTOM_IS_VIDEO = "custom_wallpaper_is_video"
 private const val DEFAULT_WALLPAPER_ID = "matrix"
 
 object WallpaperStore {
@@ -61,5 +69,20 @@ object WallpaperStore {
     fun setSelected(context: Context, id: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY_SELECTED, id).apply()
+    }
+
+    /** Where a picked custom picture/video is copied to, so the launcher keeps working on it
+     * even after the system Photo Picker's own grant on the original content:// URI goes away -
+     * a real local file this app owns, not a URI that could stop resolving later. */
+    fun customMediaFile(context: Context): File = File(context.filesDir, "custom_wallpaper")
+
+    fun hasCustomMedia(context: Context): Boolean = customMediaFile(context).exists()
+
+    fun isCustomMediaVideo(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_CUSTOM_IS_VIDEO, false)
+
+    fun setCustomMediaIsVideo(context: Context, isVideo: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_CUSTOM_IS_VIDEO, isVideo).apply()
     }
 }

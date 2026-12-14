@@ -18,6 +18,17 @@ data class NewAppStatus(
     val message: String?
 )
 
+/** One listing in the Shop (Security > Shop) - see /elene/shop_apps in backend/elene/main.py.
+ * [downloadUrl] is a direct APK link; installing reuses the same normal Android install-prompt
+ * flow as My Apps, never a silent install. */
+data class ShopAppEntry(
+    val id: String,
+    val name: String,
+    val description: String,
+    val downloadUrl: String,
+    val category: String?
+)
+
 data class EleneResponse(
     val intent: String,
     val reply: String?,
@@ -257,6 +268,36 @@ object EleneApiClient {
         } catch (e: Exception) {
             Log.e("EleneApiClient", "new_app_status call failed", e)
             null
+        }
+    }
+
+    /** Fetches the Shop catalog - see /elene/shop_apps in backend/elene/main.py. Returns an
+     * empty list on any network failure (caller should show "couldn't load", not treat it as
+     * genuinely empty). */
+    suspend fun fetchShopApps(): List<ShopAppEntry> = withContext(Dispatchers.IO) {
+        try {
+            val request = Request.Builder()
+                .url("$ELENE_BASE_URL/elene/shop_apps")
+                .get()
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext emptyList()
+                val body = response.body?.string() ?: return@withContext emptyList()
+                val apps = JSONObject(body).optJSONArray("apps") ?: return@withContext emptyList()
+                (0 until apps.length()).map { i ->
+                    val o = apps.getJSONObject(i)
+                    ShopAppEntry(
+                        id = o.optString("id"),
+                        name = o.optString("name", "Untitled app"),
+                        description = o.optString("description"),
+                        downloadUrl = o.optString("download_url"),
+                        category = o.optString("category").takeIf { it.isNotBlank() }
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            Log.e("EleneApiClient", "shop_apps call failed", e)
+            emptyList()
         }
     }
 

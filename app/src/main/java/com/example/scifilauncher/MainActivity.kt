@@ -86,6 +86,20 @@ private fun formatMinutesForSpeech(totalMinutes: Int): String {
 // UNRESPONSIVE: recognition or the network call failed (black, briefly).
 enum class EleneBubbleState { DORMANT, LISTENING, REPLYING, UNRESPONSIVE }
 
+// Shop > "Create helper bot" (see ShopScreen) - a fixed, pre-written propose_new_app description
+// for a small shareable companion app, deliberately less capable than this launcher: no internet
+// permission at all (it has no feature that needs one), and shows "Created by Xenos" on launch
+// as attribution/license, since every copy of it carries that back to this project.
+private const val HELPER_BOT_TITLE = "Xenos Lite Helper Bot"
+private const val HELPER_BOT_DESCRIPTION =
+    "A small standalone Android companion app, deliberately much simpler than SciFiLauncher " +
+    "itself, meant to be shared with other people. Features: decline an incoming call, toggle " +
+    "the flashlight, scroll the current screen (Accessibility service), and open/close other " +
+    "apps by name. Do NOT request the INTERNET permission or any network access at all - this " +
+    "app has no feature that needs it. On first launch (and in an About screen reachable from a " +
+    "menu), show the text \"Created by Xenos\" as attribution/license - every copy of this app " +
+    "must show this, it's the shared license line for anything built through this pipeline."
+
 class MainActivity : androidx.activity.ComponentActivity(), TextToSpeech.OnInitListener {
 
     private var tts: TextToSpeech? = null
@@ -430,6 +444,26 @@ class MainActivity : androidx.activity.ComponentActivity(), TextToSpeech.OnInitL
     // Optional - most callers don't need to react to a denial, only ActionLog does by default.
     // Added for update proposals, which need their own log kept in sync on both outcomes.
     private var pendingConfirmationDeny: (() -> Unit)? = null
+
+    // Source file waiting to be written once the user picks a destination in copyApkLauncher's
+    // "Save As" picker below - set right before launch, read/cleared in the launcher's callback.
+    private var pendingApkCopySource: File? = null
+
+    private val copyApkLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/vnd.android.package-archive")
+    ) { destUri ->
+        val source = pendingApkCopySource
+        pendingApkCopySource = null
+        if (destUri == null || source == null) return@registerForActivityResult
+        runCatching {
+            contentResolver.openOutputStream(destUri)?.use { out ->
+                source.inputStream().use { input -> input.copyTo(out) }
+            }
+            Toast.makeText(this, "APK copied.", Toast.LENGTH_SHORT).show()
+        }.onFailure {
+            Toast.makeText(this, "Could not copy the APK.", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     private var pendingBiometricCallback: Pair<() -> Unit, () -> Unit>? = null
 
@@ -1165,6 +1199,9 @@ class MainActivity : androidx.activity.ComponentActivity(), TextToSpeech.OnInitL
                 var showRequests by rememberSaveable { mutableStateOf(false) }
                 var showUpdates by rememberSaveable { mutableStateOf(false) }
                 var showMyApps by rememberSaveable { mutableStateOf(false) }
+                var showShop by rememberSaveable { mutableStateOf(false) }
+                var showThreatLog by rememberSaveable { mutableStateOf(false) }
+                var showSystemInfo by rememberSaveable { mutableStateOf(false) }
                 var showWallpaper by rememberSaveable { mutableStateOf(false) }
                 var showAppLog by rememberSaveable { mutableStateOf(false) }
                 var showCommands by rememberSaveable { mutableStateOf(false) }
@@ -1251,7 +1288,7 @@ class MainActivity : androidx.activity.ComponentActivity(), TextToSpeech.OnInitL
                 // drawn on top of it either - showing them here just crowded each screen's own
                 // back button for no benefit, since none of these need quick access to the shade.
                 val showingWorkshopStyleScreen = showFreezer || showStorage || showFileBrowser ||
-                    showRequests || showMyApps || showAppLog || showCommands || showInstallFlags ||
+                    showRequests || showMyApps || showShop || showThreatLog || showSystemInfo || showAppLog || showCommands || showInstallFlags ||
                     showCapabilities || showDownload || showMemory || showLocationHistory ||
                     showMoreApps || showHiddenApps || showAbout || showWallpaper || showInfo || showToolsMarket
 
@@ -2299,6 +2336,19 @@ class MainActivity : androidx.activity.ComponentActivity(), TextToSpeech.OnInitL
                                     startActivity(intent)
                                 },
                                 onShare = { pkg -> shareApp(pkg) },
+                                onCopyApk = { pkg -> copyApp(pkg) },
+                                onCopyToShop = { pkg -> addAppToLocalShop(pkg) },
+                                onSendToShop = { pkg ->
+                                    val label = allAppsState.firstOrNull { it.packageName == pkg }?.label ?: pkg
+                                    requestDeviceActionConfirmation(
+                                        actionLabel = "Send $label to the Shop (and uninstall it)?",
+                                        reason = "Copies the app into the Shop, then removes it from this phone.",
+                                        target = pkg,
+                                        scheduleType = "uninstall"
+                                    ) {
+                                        if (addAppToLocalShop(pkg) != null) performSilentUninstall(pkg)
+                                    }
+                                },
                                 onRename = { pkg, newName ->
                                     val labelPrefs = getSharedPreferences("app_label_prefs", MODE_PRIVATE)
                                     if (newName.isBlank()) {
@@ -2764,6 +2814,18 @@ class MainActivity : androidx.activity.ComponentActivity(), TextToSpeech.OnInitL
                                     showSecurity = false
                                     showMyApps = true
                                 },
+                                onOpenShop = {
+                                    showSecurity = false
+                                    showShop = true
+                                },
+                                onOpenThreatLog = {
+                                    showSecurity = false
+                                    showThreatLog = true
+                                },
+                                onOpenSystemInfo = {
+                                    showSecurity = false
+                                    showSystemInfo = true
+                                },
                                 onOpenAppLog = {
                                     showSecurity = false
                                     showAppLog = true
@@ -2825,6 +2887,16 @@ class MainActivity : androidx.activity.ComponentActivity(), TextToSpeech.OnInitL
                                 },
                                 deviceAdminActive = SequenceDeviceAdminReceiver.isActive(this@MainActivity),
                                 onRequestDeviceAdmin = { requestDeviceAdmin() },
+                                onOpenAccessibilitySettings = {
+                                    runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                                },
+                                onOpenOverlaySettings = {
+                                    runCatching { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
+                                },
+                                onOpenUsageAccessSettings = {
+                                    runCatching { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:$packageName"))) }
+                                        .onFailure { runCatching { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) } }
+                                },
                                 fullWipeEnabled = isFullWipeEnabled(lockPrefs),
                                 onToggleFullWipe = { enabled -> setFullWipeEnabled(lockPrefs, enabled) },
                                 trackerBlockingActive = trackerBlockingEnabled,
@@ -3120,6 +3192,77 @@ class MainActivity : androidx.activity.ComponentActivity(), TextToSpeech.OnInitL
                             )
                         }
 
+                        showShop -> {
+                            val proposals = UpdateProposalLog.loadAll(this@MainActivity)
+                            val helperBotAlreadyRequested = proposals.any {
+                                it.kind == ProposalKind.NEW_APP && it.title == HELPER_BOT_TITLE
+                            }
+                            ShopScreen(
+                                themeColor = themeColor,
+                                isDark = isDark,
+                                helperBotAlreadyRequested = helperBotAlreadyRequested,
+                                onCreateHelperBot = {
+                                    // Same propose_new_app pipeline as the chat command (see
+                                    // "propose_new_app" above) - a fixed, pre-written description
+                                    // instead of a chat-composed one, since this is a one-tap
+                                    // Shop button, not a conversation. Still gated by the same
+                                    // fingerprint approval before anything is ever queued.
+                                    val description = HELPER_BOT_DESCRIPTION
+                                    val id = System.currentTimeMillis()
+                                    UpdateProposalLog.record(
+                                        this@MainActivity,
+                                        UpdateProposalEntry(
+                                            id, HELPER_BOT_TITLE, description, UpdateCategory.OTHER,
+                                            ProposalOrigin.USER, id, UpdateProposalStatus.PROPOSED, null,
+                                            kind = ProposalKind.NEW_APP
+                                        )
+                                    )
+                                    requestDeviceActionConfirmation(
+                                        actionLabel = "Create app: $HELPER_BOT_TITLE",
+                                        reason = description,
+                                        target = id.toString(),
+                                        onApprove = {
+                                            UpdateProposalLog.updateStatus(this@MainActivity, id, UpdateProposalStatus.APPROVED)
+                                            scope.launch {
+                                                EleneApiClient.submitNewAppRequest(id, HELPER_BOT_TITLE, description)
+                                            }
+                                            showShop = false
+                                            showMyApps = true
+                                        },
+                                        onDeny = { UpdateProposalLog.updateStatus(this@MainActivity, id, UpdateProposalStatus.DENIED) }
+                                    )
+                                },
+                                onBack = {
+                                    showShop = false
+                                    showSecurity = true
+                                }
+                            )
+                        }
+
+                        showThreatLog -> {
+                            ThreatLogScreen(
+                                themeColor = themeColor,
+                                isDark = isDark,
+                                entries = ThreatLog.loadAll(this@MainActivity),
+                                onBack = {
+                                    showThreatLog = false
+                                    showSecurity = true
+                                }
+                            )
+                        }
+
+                        showSystemInfo -> {
+                            SystemInfoScreen(
+                                themeColor = themeColor,
+                                isDark = isDark,
+                                snapshot = SystemInfoCenter.snapshot(this@MainActivity),
+                                onBack = {
+                                    showSystemInfo = false
+                                    showSecurity = true
+                                }
+                            )
+                        }
+
                         showAppLog -> {
                             AppLogScreen(
                                 themeColor = themeColor,
@@ -3149,6 +3292,19 @@ class MainActivity : androidx.activity.ComponentActivity(), TextToSpeech.OnInitL
                                 themeColor = themeColor,
                                 isDark = isDark,
                                 entries = InstallFlags.loadAll(this@MainActivity),
+                                onUninstall = { pkg ->
+                                    val label = runCatching {
+                                        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+                                    }.getOrDefault(pkg)
+                                    requestDeviceActionConfirmation(
+                                        actionLabel = "Block (uninstall) $label?",
+                                        reason = "Flagged by the install watcher as sideloaded and/or asking for sensitive permissions.",
+                                        target = pkg,
+                                        scheduleType = "uninstall"
+                                    ) {
+                                        performSilentUninstall(pkg)
+                                    }
+                                },
                                 onBack = {
                                     showInstallFlags = false
                                     showSecurity = true
@@ -3897,6 +4053,50 @@ class MainActivity : androidx.activity.ComponentActivity(), TextToSpeech.OnInitL
             Toast.makeText(this, "Could not share this app.", Toast.LENGTH_SHORT).show()
         }
     }
+
+    /** "copy apk and not just share apk" - stages a single-APK app's file for
+     * copyApkLauncher's destination picker above, so the user ends up with the raw .apk sitting
+     * wherever they chose (Downloads, an SD card, a specific folder), ready to paste elsewhere,
+     * not handed to another app's share sheet. Split-install apps (multiple APKs) aren't a fit
+     * for a single-file copy, so those still go through shareApp's .apks zip + share sheet. */
+    private fun copyApp(targetPackage: String) {
+        runCatching {
+            val pm = packageManager
+            val appInfo = pm.getApplicationInfo(targetPackage, 0)
+            val label = pm.getApplicationLabel(appInfo).toString()
+            if (!appInfo.splitSourceDirs.isNullOrEmpty()) {
+                Toast.makeText(this, "$label uses multiple install files - use SHARE APK instead.", Toast.LENGTH_LONG).show()
+                return
+            }
+            val outDir = File(cacheDir, "shared_apks").apply { mkdirs() }
+            val outFile = File(outDir, "$label.apk")
+            File(appInfo.sourceDir).copyTo(outFile, overwrite = true)
+            pendingApkCopySource = outFile
+            copyApkLauncher.launch("$label.apk")
+        }.onFailure {
+            Toast.makeText(this, "Could not copy this app.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** "COPY TO SHOP" / "SEND TO SHOP" (see AppsScreen) - puts a real copy of a single-APK app
+     * into LocalShopStore's "ON THIS PHONE" section (see ShopScreen). Returns the app's label on
+     * success so the caller (inside the Composable, where requestDeviceActionConfirmation lives)
+     * can gate an uninstall ("send"/move) behind the normal confirmation. Split-install apps
+     * aren't a fit for a single-file copy, same limitation as copyApp above. */
+    private fun addAppToLocalShop(targetPackage: String): String? = runCatching {
+        val pm = packageManager
+        val appInfo = pm.getApplicationInfo(targetPackage, 0)
+        val label = pm.getApplicationLabel(appInfo).toString()
+        if (!appInfo.splitSourceDirs.isNullOrEmpty()) {
+            Toast.makeText(this, "$label uses multiple install files - can't send this one to the Shop.", Toast.LENGTH_LONG).show()
+            return null
+        }
+        LocalShopStore.add(this, label, File(appInfo.sourceDir))
+        Toast.makeText(this, "$label added to the Shop.", Toast.LENGTH_SHORT).show()
+        label
+    }.onFailure {
+        Toast.makeText(this, "Could not add this app to the Shop.", Toast.LENGTH_SHORT).show()
+    }.getOrNull()
 
     private fun showBiometricPrompt(
         title: String? = null,

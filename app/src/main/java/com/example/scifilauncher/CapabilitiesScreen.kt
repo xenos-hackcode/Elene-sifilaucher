@@ -83,6 +83,10 @@ private val CAPABILITIES = listOf(
         ControlSurface.PHONE_SETTINGS, "Settings > Apps > Special app access > Notification access"
     ),
     CapabilityInfo(
+        "Usage access", "Lets this app see how long other apps run and how recently they were used - a special permission Android only grants from its own Settings, same family as Notification access above.",
+        ControlSurface.PHONE_SETTINGS, "Settings > Apps > Special app access > Usage access, or Security > Grant permissions"
+    ),
+    CapabilityInfo(
         "Display over other apps", "Powers the Eye Comfort Shield screen tint and Xenos's floating bubble when you're inside another app.",
         ControlSurface.PHONE_SETTINGS, "Settings > Apps > SciFiLauncher > Display over other apps"
     ),

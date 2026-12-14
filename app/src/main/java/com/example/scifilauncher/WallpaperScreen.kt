@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,6 +14,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +47,34 @@ fun WallpaperScreen(themeColor: Color, isDark: Boolean, batteryMode: BatterySave
     var playing by remember(previewId) { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
     var permissionFor by remember { mutableStateOf<String?>(null) }
+    var customVersion by remember { mutableIntStateOf(0) }
+    var pickingCustom by remember { mutableStateOf(false) }
+    val customMediaPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri == null) { pickingCustom = false; return@rememberLauncherForActivityResult }
+        scope.launch {
+            try {
+                val isVideo = withContext(Dispatchers.IO) {
+                    val mime = context.contentResolver.getType(uri) ?: ""
+                    val out = WallpaperStore.customMediaFile(context)
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        out.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    mime.startsWith("video")
+                }
+                WallpaperStore.setCustomMediaIsVideo(context, isVideo)
+                customVersion++
+                previewId = "custom"
+                category = WallpaperCategory.CUSTOM
+                Toast.makeText(context, "Picked - tap APPLY TO LAUNCHER to use it as your home screen", Toast.LENGTH_LONG).show()
+            } catch (_: Exception) {
+                Toast.makeText(context, "Could not use that file.", Toast.LENGTH_SHORT).show()
+            } finally {
+                pickingCustom = false
+            }
+        }
+    }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted && permissionFor == previewId) playing = true
         else if (!granted) Toast.makeText(context, "Permission is needed for this interactive preview.", Toast.LENGTH_SHORT).show()
@@ -87,7 +117,7 @@ fun WallpaperScreen(themeColor: Color, isDark: Boolean, batteryMode: BatterySave
                 .border(1.dp, themeColor.copy(alpha = 0.3f), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center) {
                 Box(Modifier.fillMaxHeight().aspectRatio(9f / 16f)) {
-                    key(previewId) {
+                    key(previewId, customVersion) {
                         if (playing) WallpaperRenderer(option.id, themeColor, isDark, batteryMode)
                         else WallpaperThumbnailRenderer(option.id, themeColor, isDark, batteryMode)
                     }
@@ -100,6 +130,10 @@ fun WallpaperScreen(themeColor: Color, isDark: Boolean, batteryMode: BatterySave
             Text(option.label, color = TerminalStyle.ink, fontSize = 20.sp, fontFamily = FontFamily.Monospace)
             Spacer(Modifier.height(6.dp))
             val detail = when {
+                option.category == WallpaperCategory.CUSTOM && !WallpaperStore.hasCustomMedia(context) ->
+                    "Pick any picture or video from your own gallery to use as your home screen."
+                option.category == WallpaperCategory.CUSTOM ->
+                    "Your own " + (if (WallpaperStore.isCustomMediaVideo(context)) "video" else "picture") + ". Pick again to replace it."
                 option.id == "voice" -> "Microphone-reactive. Start preview to enable audio input."
                 option.id in listOf("welcome_eye", "xenos_face") -> "Camera-reactive. Start preview to enable the camera."
                 option.id.startsWith("globe") -> "Opens the globe viewer. The gallery shows a placeholder."
@@ -108,7 +142,21 @@ fun WallpaperScreen(themeColor: Color, isDark: Boolean, batteryMode: BatterySave
                 else -> "A still design with code-inspired detail and the XENOS signature."
             }
             Text(detail, color = TerminalStyle.muted, fontSize = 12.sp)
-            if (option.category != WallpaperCategory.IMAGE || option.id.startsWith("globe")) {
+            if (option.category == WallpaperCategory.CUSTOM) {
+                OutlinedButton(
+                    onClick = {
+                        pickingCustom = true
+                        customMediaPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                        )
+                    },
+                    enabled = !pickingCustom,
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 48.dp)
+                ) {
+                    Text(if (pickingCustom) "PICKING..." else "PICK FROM GALLERY", color = themeColor)
+                }
+            }
+            if (option.category != WallpaperCategory.IMAGE && option.category != WallpaperCategory.CUSTOM || option.id.startsWith("globe")) {
                 OutlinedButton(onClick = {
                     if (playing) playing = false
                     else {
@@ -130,7 +178,7 @@ fun WallpaperScreen(themeColor: Color, isDark: Boolean, batteryMode: BatterySave
                 WallpaperStore.setSelected(context, option.id)
                 appliedId = option.id
                 Toast.makeText(context, "Wallpaper applied to your launcher", Toast.LENGTH_SHORT).show()
-            }, enabled = option.id != appliedId,
+            }, enabled = option.id != appliedId && (option.category != WallpaperCategory.CUSTOM || WallpaperStore.hasCustomMedia(context)),
                 colors = ButtonDefaults.buttonColors(containerColor = themeColor, contentColor = Color.Black),
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) {
                 Text(if (option.id == appliedId) "APPLIED TO LAUNCHER" else "APPLY TO LAUNCHER")

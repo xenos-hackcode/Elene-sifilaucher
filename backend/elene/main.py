@@ -55,6 +55,22 @@ UPDATE_REQUEST_LABEL = "approved-backend-update"
 # be mistaken by the pipeline for a change to SciFiLauncher itself.
 NEW_APP_REQUEST_LABEL = "approved-new-app"
 
+# Shop catalog (2026-12-14): hand-curated list of Xenos's own apps, shown in Security > Shop -
+# a Play-Store-like page for ONLY apps built by/for this user, not third-party apps. Add an
+# entry here and redeploy to list a new app without any phone-side app rebuild. Apps built
+# through the chat "create an app" pipeline (see NEW_APP_BUILD_RESULTS) are appended to this
+# list automatically by the /elene/shop_apps endpoint below, so they don't need a manual entry.
+SHOP_APPS: List[Dict[str, Any]] = [
+    # Example entry once a real APK is hosted somewhere (e.g. a GitHub release asset):
+    # {
+    #     "id": "scifilauncher",
+    #     "name": "SciFiLauncher",
+    #     "description": "This launcher itself.",
+    #     "download_url": "https://github.com/xenos-hackcode/Elene-sifilaucher/releases/latest/download/app-release.apk",
+    #     "category": "Launcher",
+    # },
+]
+
 # Phoenix Protocol (small version, 2026-08-07): a Cloud Storage bucket this backend already has
 # write access to, used purely as a one-way backup destination for intruder-capture photos and
 # location history right before Sequence Mode's own ~30-day auto-wipe deletes them for good. Not
@@ -915,6 +931,27 @@ async def new_app_status(proposal_id: str) -> Dict[str, Any]:
     if result is None:
         return {"status": "pending"}
     return result
+
+
+@app.get("/elene/shop_apps")
+async def shop_apps() -> Dict[str, Any]:
+    """Shop screen (Security > Shop) - a Play-Store-like catalog of ONLY apps Xenos built: the
+    hand-curated SHOP_APPS catalog below, plus every NEW_APP build this backend has ever reported
+    "ready" via report_new_app_build_result (so an app built through the chat pipeline shows up
+    here automatically, not just in My Apps). Editing SHOP_APPS and redeploying the backend is
+    how the catalog grows - no app rebuild needed, same tradeoff as the rest of this backend."""
+    entries = list(SHOP_APPS)
+    for proposal_id, result in NEW_APP_BUILD_RESULTS.items():
+        if result.get("status") != "ready" or not result.get("download_url"):
+            continue
+        entries.append({
+            "id": f"built-{proposal_id}",
+            "name": result.get("app_name") or "Untitled app",
+            "description": "Built for you via the chat pipeline.",
+            "download_url": result["download_url"],
+            "category": "Built for you",
+        })
+    return {"apps": entries}
 
 
 @app.post("/elene/evacuate_backup")
